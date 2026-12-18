@@ -32,7 +32,7 @@ python3 local_app.py --open
 
 Playwright는 `npm ci`에 포함된 Node.js 패키지이며 Python용 패키지는 사용하지 않습니다. 브라우저는 설치된 Google Chrome을 `channel: 'chrome'`으로 실행하므로 Chrome이 준비되어 있다면 별도 Playwright 브라우저 다운로드도 필요 없습니다. `npm run doctor`는 실행 환경과 빈 Chrome 창의 실행 여부만 확인하며 항공사에 접속하지 않습니다.
 
-대한항공 로그인, API 키, `.env` 파일, 카카오 토큰, DB는 필요 없습니다. 처음 내려받은 프로젝트에는 조회 결과가 없으므로 화면의 **마일리지 좌석 조회** 버튼으로 조회를 시작하세요. 화면을 열거나 검색 조건을 바꾸는 것만으로 항공사에 새 조회를 보내지는 않습니다.
+대한항공을 새로 조회하려면 **대한항공 로그인·예약 열기**로 연 조회용 Chrome에서 로그인하세요. 그다음 **마일리지 좌석 조회**를 누르면 같은 Chrome 프로필에서 조회합니다. API 키나 `.env` 설정은 필요 없습니다.
 
 ## 코드 구조
 
@@ -40,10 +40,10 @@ Playwright는 `npm ci`에 포함된 Node.js 패키지이며 Python용 패키지�
 | --- | --- |
 | `local_app.py` | 로컬 HTTP 서버, 입력 검증, 파일 캐시, 조회·자동 입력 작업 관리 |
 | `local_web/index.html` | 검색 조건, 날짜 결과, 왕복 날짜 선택, 대한항공 자동 입력 버튼 |
-| `src/collector.ts` | 새 비로그인 Chrome에서 공개 월별 달력을 조회 |
+| `src/collector.ts` | 앱에서 로그인한 조회용 Chrome의 별도 탭으로 월별 달력을 조회 |
 | `src/parser.ts`, `src/types.ts` | 달력 표시 검증과 날짜별 데이터 형식 |
 | `src/airline-handoff.ts` | 선택한 노선·월·좌석 등급·날짜를 새 Chrome에 입력하고 창을 유지 |
-| `scripts/local-collect.ts` | Python 서버가 호출하는 월별 조회용 내부 CLI |
+| `scripts/award-browser.ts` | 앱에서 사용하는 로그인 창과 월별 조회 탭 관리 |
 | `scripts/open-airline.ts` | Python 서버가 선택 조건을 전달하는 자동 입력용 내부 CLI |
 | `scripts/check-environment.mjs` | Python·Node.js·Playwright·Chrome 설치와 실행 점검 |
 | `setup-windows.bat`, `start-windows.bat` | Windows 설치·실행 도우미 |
