@@ -38,6 +38,11 @@
           <p id="route-note" class="route-note" role="status" aria-live="polite">공항 목록을 불러오고 있어요. 공항 코드는 바로 입력할 수 있어요.</p><span id="routes-source" class="routes-source"></span>
           <p id="month-range" class="month-range-hint">조회 가능한 기간을 확인하고 있어요.</p>
           <div class="form-bottom"><p id="airport-hint">도시명·공항 코드로 검색하거나 ⌄를 눌러 목록에서 골라 주세요. 목록에 없는 공항은 영문 코드 세 글자로 입력할 수 있어요.</p><p id="cabin-hint">마일리지로 예약하는 좌석만 보여드려요. 좌석 승급은 제외했어요.</p></div>
+          <div style="display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:16px">
+            <button type="button" class="provider-link" id="save-search-defaults" style="margin-top:0;border:0" disabled>현재 노선·좌석 등급을 기본값으로 저장</button>
+            <button type="button" class="swap" id="reset-search-defaults" style="width:auto;padding:0 12px;font-size:13px" hidden>기본값 초기화</button>
+            <span class="program-hint" id="search-defaults-status" role="status"></span>
+          </div>
           </div>
           <section class="provider-info" id="provider-info" hidden aria-labelledby="provider-info-title"><h2 id="provider-info-title"></h2><p id="provider-info-description"></p><p class="provider-note" id="provider-info-note"></p><a id="provider-link" class="provider-link" target="_blank" rel="noopener noreferrer"></a></section>
         </form>
@@ -76,6 +81,7 @@
     const $ = (id) => document.getElementById(id);
     const form = $('search-form');
     const fields = {program:$('program'), origin:$('origin'), destination:$('destination'), month:$('month'), returnMonth:$('return-month'), cabin:$('cabin')};
+    const searchDefaultsKey = 'korean-air.search-defaults';
     const cabinNames = {all:'전체 등급', economy:'일반석', premium:'프리미엄석', prestige:'프레스티지석'};
     const cabinKeys = {economy:'economyAward', premium:'premiumAward', prestige:'prestigeAward'};
     const providers = {
@@ -130,6 +136,25 @@
     }
     function tripType() { return form.elements.tripType.value; }
     function params() { return {origin:airportValue('origin'), destination:airportValue('destination'), month:fields.month.value, returnMonth:fields.returnMonth.value, cabin:fields.cabin.value, tripType:tripType()}; }
+    function validAirportPair({origin,destination}) {
+      const airportCode = /^[A-Z]{3}$/;
+      return typeof origin === 'string' && typeof destination === 'string'
+        && airportCode.test(origin) && airportCode.test(destination) && origin !== destination;
+    }
+    function validSearchDefaults(value) {
+      return !!value && validAirportPair(value) && typeof value.cabin === 'string' && Object.hasOwn(cabinNames,value.cabin);
+    }
+    function storedSearchDefaults() {
+      try {
+        const value = JSON.parse(localStorage.getItem(searchDefaultsKey));
+        return validSearchDefaults(value) ? value : null;
+      } catch { return null; }
+    }
+    function applySearchDefaults({origin,destination,cabin}) {
+      writeAirport('origin',origin);
+      writeAirport('destination',destination);
+      fields.cabin.value = cabin;
+    }
     function normalizedAirportText(value) { return value.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/[\s/()·.,-]+/g,''); }
     function airportLabel(code) { return airportNames[code] ? airportNames[code] + ' (' + code + ')' : code; }
     function airportCandidates(kind) {
@@ -239,7 +264,7 @@
       } catch { routeCatalogFailed = true; updateRouteNote(); }
     }
     function allowedMonth(value) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= config?.minMonth && value <= config?.maxMonth; }
-    function valid(p) { return /^[A-Z]{3}$/.test(p.origin) && /^[A-Z]{3}$/.test(p.destination) && p.origin !== p.destination && allowedMonth(p.month) && (p.tripType !== 'ROUND_TRIP' || (allowedMonth(p.returnMonth) && p.returnMonth >= p.month)); }
+    function valid(p) { return validAirportPair(p) && allowedMonth(p.month) && (p.tripType !== 'ROUND_TRIP' || (allowedMonth(p.returnMonth) && p.returnMonth >= p.month)); }
     function dateObject(value) { if(!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null; const d = new Date(value + 'T12:00:00+09:00'); return Number.isNaN(d.getTime()) ? null : d; }
     function prettyDate(value) { const d = dateObject(value); return d ? new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'}).format(d) : value; }
     function monthName(value) { const [y,m] = (value || '').split('-'); return y && m ? y + '년 ' + Number(m) + '월' : '조회할 달'; }
@@ -270,6 +295,8 @@
       if(working) for(const kind of ['origin','destination']) closeAirport(kind);
       for(const el of form.querySelectorAll('input,select,button:not(#award-cancel)')) el.disabled = working;
       $('search-button').disabled = working || !config;
+      $('save-search-defaults').disabled = working || !config;
+      $('reset-search-defaults').disabled = working || !config;
       for(const card of document.querySelectorAll('.date-card')) card.disabled = working;
       $('open-airline-button').disabled = working || !handoffReady();
       $('open-airline-button').textContent = handoffBusy ? '대한항공에 선택한 조건을 입력하고 있어요…' : '선택한 날짜로 대한항공 열기 ↗';
@@ -456,6 +483,30 @@
       writeAirport('origin',destination); writeAirport('destination',origin); closeAirport('origin'); closeAirport('destination');
       updateRouteNote(); scheduleCache();
     });
+    $('save-search-defaults').addEventListener('click',() => {
+      const {origin,destination,cabin} = params();
+      const defaults = {origin,destination,cabin};
+      const status = $('search-defaults-status');
+      if(!validSearchDefaults(defaults)) {
+        status.textContent = '서로 다른 출발·도착 공항과 좌석 등급을 선택해 주세요.';
+        return;
+      }
+      try {
+        localStorage.setItem(searchDefaultsKey,JSON.stringify(defaults));
+        $('reset-search-defaults').hidden = false;
+        status.textContent = '이 브라우저에 기본값을 저장했어요. ' + origin + ' → ' + destination + ' · ' + cabinNames[cabin];
+      } catch { status.textContent = '브라우저에 기본값을 저장하지 못했어요.'; }
+    });
+    $('reset-search-defaults').addEventListener('click',() => {
+      const status = $('search-defaults-status');
+      try { localStorage.removeItem(searchDefaultsKey); }
+      catch { status.textContent = '브라우저의 기본값을 초기화하지 못했어요.'; return; }
+      applySearchDefaults(config.defaults);
+      $('reset-search-defaults').hidden = true;
+      status.textContent = '기본값을 초기화했어요.';
+      updateRouteNote();
+      scheduleCache();
+    });
     $('confirm-account-button').addEventListener('click',()=>window.AwardLocal?.confirmLogin(fields.program.value));
     $('open-account-button').addEventListener('click', async () => {
       if(!koreanAirSelected()) { await window.AwardLocal?.open(); return; }
@@ -482,7 +533,9 @@
         if(!fields.returnMonth.value) fields.returnMonth.value = fields.month.value;
         if(config.sourceUrl) { try { const url = new URL(config.sourceUrl); if(url.protocol === 'https:' && url.hostname === 'www.koreanair.com') sourceUrl = url.href; } catch {} }
         for(const link of document.querySelectorAll('.official-link')) link.href = sourceUrl;
-        for(const kind of ['origin','destination']) writeAirport(kind,fields[kind].value.trim().toUpperCase());
+        const savedDefaults = storedSearchDefaults();
+        applySearchDefaults(savedDefaults || {origin:fields.origin.value,destination:fields.destination.value,cabin:fields.cabin.value});
+        $('reset-search-defaults').hidden = !savedDefaults;
         renderProviderInfo(); updateTripControls(); setBusy(false); void loadRoutes(); await readCache();
       } catch(error) { config = null; setBusy(false); setStatus(error.message,'error'); $('results').replaceChildren(placeholder('조회 프로그램이 실행 중인지 확인해 주세요.','프로그램 실행 창을 열어 두고 이 페이지를 새로고침해 주세요.')); }
     }
