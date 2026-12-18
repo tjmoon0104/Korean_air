@@ -12,26 +12,61 @@ import {CalendarParseError} from '../src/parser.js';
 import {acceptEssentialCookies} from '../src/koreanair-cookies.js';
 const urls:Record<string,string>={'korean-air':'https://www.koreanair.com/booking/search?bookingType=A&tripType=OW','asiana-club':'https://flyasiana.com/I/KR/KO/MileageSeatSearch.do','star-alliance':'https://flyasiana.com/C/KR/KO/index','skyteam':'https://www.koreanair.com/booking/search?bookingType=S&tripType=RT'};
 let native:Awaited<ReturnType<typeof openNativeChrome>>|null=null;const pages=new Map<string,Page>();let busy=false,generation=0;let monthProgram:string|null=null;let monthTask:ReturnType<typeof searchPartnerMonth>|null=null;
+let connecting: ReturnType<typeof openNativeChrome> | undefined;
+const CALENDAR_TIMEOUT_MS = 200_000; // Leave time to report the error before Python's 240-second timeout.
 async function ensureBrowser(){
-  if(!native){native=await openNativeChrome(resolve('data/partner-chrome-profile'),{keepRunning:true});native.context.on('close',()=>{native=null;pages.clear();generation++;});}
-  return native.context;
+  if (native) return native.context;
+  connecting ??= openNativeChrome(resolve('data/partner-chrome-profile'), {keepRunning:true})
+    .then(connection => {
+      native = connection;
+      connection.context.on('close', () => { native=null; pages.clear(); generation++; });
+      return connection;
+    })
+    .finally(() => { connecting=undefined; });
+  return (await connecting).context;
 }
 async function ensure(program:string,navigate=true){
   const context=await ensureBrowser();
   let p=pages.get(program);if(!p||p.isClosed()){p=await context.newPage();pages.set(program,p);if(navigate)await p.goto(urls[program],{waitUntil:'domcontentloaded',timeout:45000});}return p;
 }
 async function collectKoreanAir(query:{origin:string;destination:string;month:string}){
-  const context=await ensureBrowser();
-  const page=await context.newPage();
+  let page: Page | undefined;
+  let closing: Promise<void> | undefined;
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const failure = {status:'failed',code:'SEARCH_TIMEOUT'};
+  const closeSearchTab = () => {
+    if (page && !page.isClosed()) closing ??= page.close().catch(() => {});
+    return closing;
+  };
+  const deadline = new Promise<typeof failure>(done => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      void closeSearchTab();
+      done(failure);
+    }, CALENDAR_TIMEOUT_MS);
+  });
+  const search = async () => {
+    const context = await ensureBrowser();
+    if (timedOut) return failure;
+    page = await context.newPage();
+    try {
+      if (timedOut) return failure;
+      await page.setViewportSize({width:1440,height:1100});
+      const calendar = await collectSignedInMonth(page,query);
+      return {status:'complete',calendar};
+    } catch (error) {
+      if (timedOut) return failure;
+      const code = error instanceof CollectionError || error instanceof CalendarParseError ? error.code : 'COLLECTION_FAILED';
+      return {status:'failed',code};
+    } finally {
+      await closeSearchTab();
+    }
+  };
   try {
-    await page.setViewportSize({width:1440,height:1100});
-    const calendar=await collectSignedInMonth(page,query);
-    return {status:'complete',calendar};
-  } catch (error) {
-    const code=error instanceof CollectionError || error instanceof CalendarParseError ? error.code : 'COLLECTION_FAILED';
-    return {status:'failed',code};
+    return await Promise.race([deadline, search()]);
   } finally {
-    await page.close().catch(()=>{});
+    clearTimeout(timer);
   }
 }
 async function state(program:string){const p=pages.get(program);if(!p||p.isClosed())return {state:'closed'};const body=await p.locator('body').innerText({timeout:2000});if(sasRestriction(body))return {state:'restricted'};if(/\/login|viewLogin/.test(p.url()))return {state:'login_required'};const authenticated=await p.getByRole('link',{name:/로그아웃|log\s*out/i}).first().isVisible() || await p.getByRole('button',{name:/로그아웃|log\s*out/i}).first().isVisible();return {state:'ready',authenticated};}

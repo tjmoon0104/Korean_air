@@ -150,6 +150,15 @@ describe('standalone Korean Air results page', () => {
     expect(() => parseCalendarHtml(html.replace('aria-disabled="true"', ''), { ...options, month: '2027-02' }, 'page'))
       .toThrow('STRUCTURE_CHANGED');
   });
+
+  it.each(['-no-seat-disabled', '-disabled'])('rejects a %s icon without a label alongside an award marker', (icon) => {
+    const html = calendar('좌석 없음').replace(
+      '<ul class="ui-flexible-date__icon-group">',
+      `<kds-icon type="${icon}"></kds-icon><ul class="ui-flexible-date__icon-group">`,
+    );
+    expect(() => parseCalendarHtml(html, { ...options, month: '2027-02' }, 'page'))
+      .toThrow('STRUCTURE_CHANGED');
+  });
 });
 
 describe('synthetic structural and marker defenses', () => {

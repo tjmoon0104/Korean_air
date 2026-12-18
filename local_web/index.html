@@ -40,7 +40,7 @@
           <div class="form-bottom"><p id="airport-hint">도시명·공항 코드로 검색하거나 ⌄를 눌러 목록에서 골라 주세요. 목록에 없는 공항은 영문 코드 세 글자로 입력할 수 있어요.</p><p id="cabin-hint">마일리지로 예약하는 좌석만 보여드려요. 좌석 승급은 제외했어요.</p></div>
           <div style="display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:16px">
             <button type="button" class="provider-link" id="save-search-defaults" style="margin-top:0;border:0" disabled>현재 노선·좌석 등급을 기본값으로 저장</button>
-            <button type="button" class="swap" id="reset-search-defaults" style="width:auto;padding:0 12px;font-size:13px" hidden>기본값 초기화</button>
+            <button type="button" class="swap" id="reset-search-defaults" style="width:auto;padding:0 12px;font-size:13px;color:var(--blue)" hidden>기본값 초기화</button>
             <span class="program-hint" id="search-defaults-status" role="status"></span>
           </div>
           </div>
@@ -70,10 +70,10 @@
       <section aria-labelledby="results-title" id="results-area" aria-busy="false">
         <div class="results-header"><div><h2 id="results-title">마일리지 좌석 조회 결과</h2><p id="results-description">원하는 노선과 월을 선택한 뒤 조회해 주세요.</p></div><a class="source-link official-link" href="https://www.koreanair.com/booking/book-and-manage/award-seat-availability" target="_blank" rel="noopener noreferrer">대한항공 홈페이지 ↗</a></div>
         <div id="results"><div class="panel empty"><div class="empty-icon" aria-hidden="true">▦</div><strong>이전에 조회한 결과를 불러오고 있어요.</strong><p>최근 조회한 결과가 있으면 다시 사용할 수 있어요.</p></div></div>
-        <div class="journey" id="journey" hidden><div><small>선택한 날짜</small><strong id="journey-text"></strong></div><div class="journey-action"><button id="open-airline-button" type="button" disabled aria-describedby="handoff-hint handoff-status">선택한 날짜로 대한항공 열기 ↗</button><p id="handoff-hint" class="handoff-hint">Chrome에서 선택한 조건을 자동으로 입력해요.</p><p id="handoff-status" class="handoff-status" role="status" aria-live="polite"></p></div></div>
+        <div class="journey" id="journey" hidden><div><small>선택한 날짜</small><strong id="journey-text"></strong></div><div class="journey-action"><button id="open-airline-button" type="button" disabled aria-describedby="handoff-hint handoff-status">선택한 날짜로 대한항공 열기 ↗</button><p id="handoff-hint" class="handoff-hint">새 달력에서는 위의 대한항공 홈페이지를 열어 노선과 날짜를 직접 선택해 주세요.</p><p id="handoff-status" class="handoff-status" role="status" aria-live="polite"></p></div></div>
       </section>
     </main>
-    <footer class="footer"><p id="footer-note">대한항공이 공개한 좌석 현황을 보여드려요. 실제 예약 가능 여부와 잔여 좌석은 대한항공에서 확인해 주세요.<br>선택한 날짜로 열면 새 Chrome 창에 조건을 입력해 드려요. 실제 예약은 대한항공에서 진행해 주세요.</p><p class="footer-brand">내 컴퓨터에서 쓰는 개인용 조회</p></footer>
+    <footer class="footer"><p id="footer-note">대한항공이 공개한 좌석 현황을 보여드려요. 실제 예약 가능 여부와 잔여 좌석은 대한항공에서 확인해 주세요.<br>대한항공 공식 달력에서 노선과 날짜를 직접 확인할 수 있어요. 실제 예약은 대한항공에서 진행해 주세요.</p><p class="footer-brand">내 컴퓨터에서 쓰는 개인용 조회</p></footer>
   </div>
   <datalist id="airports"><option value="ICN">서울/인천</option><option value="GMP">서울/김포</option><option value="PUS">부산/김해</option><option value="CJU">제주</option><option value="ZRH">취리히</option><option value="SIN">싱가포르</option><option value="JFK">뉴욕/존 F. 케네디</option><option value="LAX">로스앤젤레스</option><option value="SFO">샌프란시스코</option><option value="SEA">시애틀</option><option value="HNL">호놀룰루</option><option value="NRT">도쿄/나리타</option><option value="HND">도쿄/하네다</option><option value="KIX">오사카/간사이</option><option value="FUK">후쿠오카</option><option value="CTS">삿포로/신치토세</option><option value="CDG">파리/샤를 드골</option><option value="LHR">런던/히스로</option><option value="FCO">로마/피우미치노</option><option value="FRA">프랑크푸르트</option><option value="AMS">암스테르담</option><option value="SYD">시드니</option><option value="BNE">브리즈번</option><option value="AKL">오클랜드</option><option value="BKK">방콕/수완나품</option><option value="HKG">홍콩</option><option value="TPE">타이베이/타오위안</option><option value="DPS">덴파사르/발리</option><option value="SGN">호찌민</option><option value="HAN">하노이</option><option value="DAD">다낭</option><option value="MNL">마닐라</option><option value="CEB">세부</option></datalist>
   <script>
@@ -113,7 +113,7 @@
       $('account-note').textContent = koreanAir ? '조회용 Chrome에서 대한항공에 로그인한 뒤 좌석을 조회해 주세요. 대한항공과 스카이팀은 이 창의 로그인 상태를 공유합니다.' : '조회용 Chrome에서 로그인한 뒤 아래에서 월별 좌석을 검색합니다. 아시아나 공개 달력은 로그인 없이 조회합니다.';
       $('account-status').textContent = '';
       const footer = $('footer-note');
-      footer.replaceChildren(node('span',null,koreanAir ? '대한항공이 공개한 좌석 현황을 보여드려요. 실제 예약 가능 여부와 잔여 좌석은 대한항공에서 확인해 주세요.' : '선택한 조건으로 조회한 결과입니다. 조회 실패와 좌석 표시 없음을 구분해 주세요.'),node('br'),node('span',null,koreanAir ? '선택한 날짜로 열면 새 Chrome 창에 조건을 입력해 드려요. 실제 예약은 대한항공에서 진행해 주세요.' : '실제 예약 가능 여부는 공식 조회·예약 경로에서 확인해 주세요.'));
+      footer.replaceChildren(node('span',null,koreanAir ? '대한항공이 공개한 좌석 현황을 보여드려요. 실제 예약 가능 여부와 잔여 좌석은 대한항공에서 확인해 주세요.' : '선택한 조건으로 조회한 결과입니다. 조회 실패와 좌석 표시 없음을 구분해 주세요.'),node('br'),node('span',null,koreanAir ? '대한항공 공식 달력에서 노선과 날짜를 직접 확인할 수 있어요. 실제 예약은 대한항공에서 진행해 주세요.' : '실제 예약 가능 여부는 공식 조회·예약 경로에서 확인해 주세요.'));
       if(fields.program.value === 'sas-eurobonus') {
         $('program-hint').textContent = 'SAS 조회용 Chrome에서 선택한 노선·기간을 순서대로 조회해요.';
         $('account-note').textContent = 'SAS 조회용 창에서 한 번 로그인하면 이 컴퓨터에서 유지돼요. 성인 1명 기준이며, 왕복은 가는 편과 오는 편을 각각 검색해요.';
@@ -512,7 +512,12 @@
       if(!koreanAirSelected()) { await window.AwardLocal?.open(); return; }
       const button = $('open-account-button'); button.disabled = true;
       $('account-status').textContent = 'Chrome을 열고 있어요.';
-      try { await api('/api/awards/open',{method:'POST',body:JSON.stringify({program:'korean-air'})}); $('account-status').textContent = '열린 조회용 Chrome에서 대한항공에 로그인한 뒤 마일리지 좌석 조회를 눌러 주세요.'; }
+      try {
+        const {browser} = await api('/api/awards/open',{method:'POST',body:JSON.stringify({program:'korean-air'})});
+        $('account-status').textContent = browser?.state === 'restricted'
+          ? '대한항공에서 접속을 제한했어요. 공식 Chrome 창에서 상태를 확인해 주세요.'
+          : '열린 조회용 Chrome에서 대한항공에 로그인한 뒤 마일리지 좌석 조회를 눌러 주세요.';
+      }
       catch(error) { $('account-status').textContent = error.message; }
       finally { button.disabled = false; }
     });

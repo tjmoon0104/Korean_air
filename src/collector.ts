@@ -1,4 +1,4 @@
-import { chromium, type Page } from 'playwright';
+import { chromium, errors, type Page } from 'playwright';
 import { parseCalendarHtml } from './parser.js';
 import { acceptEssentialCookies } from './koreanair-cookies.js';
 
@@ -51,15 +51,26 @@ export function validateFutureMonth(month: string, now = new Date()): void {
   }
 }
 
-async function checkRestriction(page: Page, blockedStatus: number | null): Promise<void> {
+function checkBlockedResponse(blockedStatus: number | null): void {
   if (blockedStatus) {
     throw new CollectionError('ACCESS_RESTRICTED', `공개 조회 응답 HTTP ${blockedStatus}: 재시도 없이 중단했습니다.`);
   }
-  // Generic visible error text only. Do not inspect or manipulate security internals.
-  const text = await page.locator('body').innerText({ timeout: 3_000 }).catch(() => '');
-  if (/access denied|접근이 차단|접속이 차단|비정상적인 접근|보안 문자|자동입력 방지|로봇이 아님|verify you are human/i.test(text)) {
-    throw new CollectionError('USER_ACTION_REQUIRED', '접근 제한 또는 보안 확인 화면입니다. 자동 처리를 중단했습니다.');
-  }
+}
+
+async function ensureKoreanCalendar(page: Page, checkPage: () => Promise<void>): Promise<void> {
+  const root = page.locator('html[lang]');
+  await root.waitFor({ state: 'attached' });
+  if (/^ko(?:-|$)/iu.test(await root.getAttribute('lang') ?? '')) return;
+
+  // Use the site's region/language picker and leave the selected region in place.
+  await checkPage();
+  await page.locator('#action-button-lang-select').click();
+  await page.locator('#lang-select').click();
+  await checkPage();
+  await page.getByRole('option', { name: /^(?:한국어|Korean)$/iu }).click();
+  await page.locator('#regionComfirmBtn').click();
+  await page.locator('html[lang|="ko"]').waitFor({ state: 'attached' });
+  await checkPage();
 }
 
 function describeResponse(value: unknown) {
@@ -122,33 +133,44 @@ async function collectFromPage(page: Page, month: string, options: CollectionOpt
     const url = new URL(response.url());
     if (url.hostname !== 'koreanair.com' && !url.hostname.endsWith('.koreanair.com')) return;
     // Stop on a restriction from any first-party resource, including airport lookups.
-    if ([401, 403, 429].includes(response.status())) blockedStatus = response.status();
+    if ([401, 403, 429].includes(response.status())) blockedStatus ??= response.status();
     const mainDocument = response.request().isNavigationRequest() && response.frame() === page.mainFrame();
     if (url.pathname === OBSERVED_RESPONSE_PATH || mainDocument) {
       requests.push({ method: response.request().method(), path: url.pathname, status: response.status() });
     }
   });
   const checkPage = async () => {
+    checkBlockedResponse(blockedStatus);
+    const text = await page.locator('body').innerText({ timeout: 3_000 }).catch(() => '');
+    checkBlockedResponse(blockedStatus);
+    if (/access denied|접근이 차단|접속이 차단|비정상적인 접근|보안 문자|자동입력 방지|로봇이 아님|verify you are human/i.test(text)) {
+      throw new CollectionError('USER_ACTION_REQUIRED', '접근 제한 또는 보안 확인 화면입니다. 자동 처리를 중단했습니다.');
+    }
     if (requireLogin && /\/(?:login|viewLogin)(?:[/?#]|$)/iu.test(page.url())) {
       throw new CollectionError('LOGIN_REQUIRED', '조회용 Chrome에서 대한항공에 로그인해 주세요.');
     }
-    await checkRestriction(page, blockedStatus);
   };
   try {
     await page.goto(SOURCE_URL, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await checkPage();
     await acceptEssentialCookies(page);
     await checkPage();
+    await ensureKoreanCalendar(page, checkPage);
     const oneWay = page.getByRole('radio', { name: '편도', exact: true });
     await oneWay.waitFor({ state: 'attached', timeout: 30_000 });
     if (requireLogin) {
-      const signInName = /^(로그인|log in|sign in)$/iu;
+      const signOutName = /^(로그아웃|log out|sign out)$/iu;
       const banner = page.getByRole('banner');
-      const signIn = banner.getByRole('button', { name: signInName })
-        .or(banner.getByRole('link', { name: signInName }));
-      if (await signIn.count()) {
+      const signOut = banner.getByRole('button', { name: signOutName })
+        .or(banner.getByRole('link', { name: signOutName }));
+      try {
+        await signOut.first().waitFor({ state: 'visible', timeout: 8_000 });
+      } catch (error) {
+        if (!(error instanceof errors.TimeoutError)) throw error;
+        await checkPage();
         throw new CollectionError('LOGIN_REQUIRED', '조회용 Chrome에서 대한항공에 로그인해 주세요.');
       }
+      await checkPage();
     }
     const sourceUpdatedAt = parseSourceUpdatedAt(await page.locator('body').innerText());
     const legacyTripLabel = page.locator('#bonusTripTypeLabel_OW');

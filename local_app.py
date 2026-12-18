@@ -453,6 +453,7 @@ def collect_signed_in_leg(leg, award_service):
             "BUSY": "다른 항공사 조회나 로그인 확인을 진행하고 있어요. 끝난 뒤 다시 눌러 주세요.",
             "DEPENDENCIES_MISSING": "프로젝트 폴더에서 npm ci를 실행해 조회 도구를 설치해 주세요.",
             "BROWSER_ERROR": "조회용 Chrome에 연결하지 못했어요. 로그인·예약 열기를 다시 눌러 주세요.",
+            "SEARCH_TIMEOUT": "대한항공 응답을 기다리다 조회를 중단했어요. 이전 결과는 그대로 남아 있어요.",
         }
         raise AppError(error.code, messages.get(error.code, "대한항공 좌석 현황을 확인하지 못했어요. 이전 결과는 그대로 남아 있어요."))
     try:

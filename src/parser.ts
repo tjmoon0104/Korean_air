@@ -130,6 +130,9 @@ export function parseCalendarHtml(html: string, options: ParseCalendarOptions, l
     const noFlight = standalone
       ? cell.find('.ui-flexible-date__icon-box > kds-icon[type="-disabled"] + span._hidden')
       : $();
+    const unavailableIcons = standalone
+      ? cell.find('.ui-flexible-date__icon-box > kds-icon[type="-no-seat-disabled"], .ui-flexible-date__icon-box > kds-icon[type="-disabled"]')
+      : $();
     const disabled = cell.attr('aria-disabled') === 'true';
     const unavailableCell = standalone && (cell.hasClass('-no-seat') || cell.hasClass('-disabled') || disabled);
     const verifiedNoSeat = noSeat.length === 1 && normalize(noSeat.text()) === '좌석 없음'
@@ -137,8 +140,8 @@ export function parseCalendarHtml(html: string, options: ParseCalendarOptions, l
     const verifiedNoFlight = noFlight.length === 1 && normalize(noFlight.text()) === '운항편 없음'
       && cell.hasClass('-disabled') && !cell.hasClass('-no-seat') && disabled;
     const verifiedUnavailable = (verifiedNoSeat && noFlight.length === 0) || (verifiedNoFlight && noSeat.length === 0);
-    if ((noSeat.length > 0 || noFlight.length > 0 || unavailableCell)
-      && (!verifiedUnavailable || markerElements.length > 0)) {
+    if ((noSeat.length > 0 || noFlight.length > 0 || unavailableCell || unavailableIcons.length > 0)
+      && (!verifiedUnavailable || markerElements.length > 0 || (standalone && unavailableIcons.length !== 1))) {
       throw new CalendarParseError('STRUCTURE_CHANGED', `Day ${day} has inconsistent availability markers.`);
     }
     if (markerElements.length === 0 && !verifiedUnavailable) {
